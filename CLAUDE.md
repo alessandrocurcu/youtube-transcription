@@ -1,0 +1,2 @@
+- Use sempre pnpm
+- Se stai implementando un piano, alla fine di ogni task esegui `pnpm lint:fix`

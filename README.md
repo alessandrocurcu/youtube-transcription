@@ -1,0 +1,48 @@
+# YouTube Transcript → Clipboard
+
+Userscript Tampermonkey, uso personale, che estrae la trascrizione di un video YouTube e la copia in clipboard pronta da incollare in un LLM.
+
+## Userscript e Tampermonkey, in due righe
+
+- Uno **userscript** è un singolo file JavaScript che gira automaticamente su pagine specifiche del browser.
+- **Tampermonkey** è l'estensione del browser che fa da runtime per gli userscripts: li installa, li abilita per dominio, e fornisce alcune API utili. Senza Tampermonkey installato, lo userscript è solo un file di testo.
+
+## Cosa fa
+
+1. Inietta un floating button "Copia trascrizione" in alto a destra su ogni pagina `/watch` di YouTube.
+2. Click → apre programmaticamente il pannello "Mostra trascrizione" (espande la descrizione se necessario).
+3. Legge i segmenti dal DOM, li concatena in blocco unico, rimuove i tag `[Music]`/`[Applause]`/ecc., collassa gli spazi.
+4. Copia il risultato in clipboard. Toast di conferma con count caratteri.
+
+## Installazione
+
+1. Installa [Tampermonkey](https://www.tampermonkey.net/) sul browser.
+2. Apri Tampermonkey → "Crea nuovo script".
+3. Cancella il template default e incolla l'intero contenuto di `youtube-transcript.user.js`.
+4. Salva (`Cmd+S` / `Ctrl+S`).
+5. Apri o ricarica un video YouTube. Il button blu compare in alto a destra.
+
+## Manutenzione
+
+I selettori del pannello trascrizione cambiano ogni 6-12 mesi. YouTube tiene in piedi due implementazioni in parallelo (rolling A/B), già entrambe gestite nello userscript via array di selettori.
+
+Quando il button smetterà di funzionare:
+
+1. Apri un video con trascrizione, apri il pannello manualmente.
+2. Inspect su un singolo segmento di testo.
+3. Identifica il nuovo custom element / class.
+4. Aggiungi un selettore alla costante `SEL.segments` in cima al file. Non rimuovere quelli vecchi (potrebbero servire per video su altri rollout).
+
+## Sviluppo locale
+
+```bash
+pnpm install
+pnpm lint:fix
+```
+
+Lo userscript è plain JS (no TypeScript, no build pipeline). Il repo include il setup ESLint (`@antfu/eslint-config`) usato per garantire stile consistente.
+
+## Riferimenti
+
+- **Codice:** [`youtube-transcript.user.js`](./youtube-transcript.user.js)
+- **Decisioni di design e perché funziona così:** [`docs/ideas/youtube-transcript-userscript.md`](./docs/ideas/youtube-transcript-userscript.md)

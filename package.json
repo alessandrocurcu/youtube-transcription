@@ -1,0 +1,19 @@
+{
+  "name": "youtube-transcript",
+  "type": "module",
+  "version": "1.0.0",
+  "packageManager": "pnpm@10.33.0",
+  "author": "Alessandro Curcu <aleqrq@gmail.com>",
+  "license": "ISC",
+  "keywords": [],
+  "scripts": {
+    "lint": "eslint .",
+    "lint:fix": "eslint --fix .",
+    "test": "vitest"
+  },
+  "devDependencies": {
+    "@antfu/eslint-config": "^8.2.0",
+    "eslint": "^10.2.1",
+    "vitest": "^4.1.5"
+  }
+}
