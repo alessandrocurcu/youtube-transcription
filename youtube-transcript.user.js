@@ -15,6 +15,7 @@
   const SEL = {
     expandDescription: 'ytd-text-inline-expander #expand',
     transcriptButton: 'ytd-video-description-transcript-section-renderer button',
+    title: 'ytd-watch-metadata h1 yt-formatted-string',
     // Two YouTube transcript panel implementations in the wild (rolling A/B).
     // Try new naming first, fallback to legacy Polymer.
     segments: [
@@ -136,8 +137,12 @@
       return;
     }
 
-    GM_setClipboard(text);
-    showToast(`Trascrizione copiata (${text.length} caratteri)`);
+    const titleEl = document.querySelector(SEL.title);
+    const title = titleEl?.textContent.trim();
+    const finalText = title ? `# ${title}\n\n${text}` : text;
+
+    GM_setClipboard(finalText);
+    showToast(`Trascrizione copiata (${finalText.length} caratteri)`);
   }
 
   function injectButton() {
