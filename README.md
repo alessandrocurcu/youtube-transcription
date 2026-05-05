@@ -1,18 +1,19 @@
 # YouTube Transcript → Clipboard
 
-Userscript Tampermonkey, uso personale, che estrae la trascrizione di un video YouTube e la copia in clipboard pronta da incollare in un LLM.
+Script che fa comparire un bottone sulle pagine YouTube che, se cliccato, estrae la trascrizione del video e la copia in clipboard pronta da incollare in un LLM. Non è un'estensione di Chrome: usa Tampermonkey, un semplice strumento che permette di eseguire script JS.
 
-## Userscript e Tampermonkey, in due righe
+## Prima di procedere: Userscript e Tampermonkey, in due righe
 
-- Uno **userscript** è un singolo file JavaScript che gira automaticamente su pagine specifiche del browser.
-- **Tampermonkey** è l'estensione del browser che fa da runtime per gli userscripts: li installa, li abilita per dominio, e fornisce alcune API utili. Senza Tampermonkey installato, lo userscript è solo un file di testo.
+- Lo script, per essere precisi, è uno **userscript**:  un singolo file JavaScript che gira automaticamente su pagine specifiche del browser.
+- **Tampermonkey** è l'estensione del browser che fa da runtime per gli userscripts: li installa e li abilita per dominio.
 
-## Cosa fa
+## Cosa fa lo script
 
 1. Inietta un floating button "Copia trascrizione" in alto a destra su ogni pagina `/watch` di YouTube.
 2. Click → apre programmaticamente il pannello "Mostra trascrizione" (espande la descrizione se necessario).
 3. Legge i segmenti dal DOM, li concatena in blocco unico, rimuove i tag `[Music]`/`[Applause]`/ecc., collassa gli spazi.
-4. Copia il risultato in clipboard. Toast di conferma con count caratteri.
+4. Estrae il titolo del video e lo antepone come header markdown (`# Titolo`), per dare contesto all'LLM senza copia-incolla aggiuntivi.
+5. Copia il risultato in clipboard. Toast di conferma con count caratteri.
 
 ## Installazione
 
