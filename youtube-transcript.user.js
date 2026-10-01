@@ -4,7 +4,7 @@
 // @match        https://www.youtube.com/*
 // @grant        GM_setClipboard
 // @run-at       document-end
-// @version      1.0.0
+// @version      1.1.0
 // ==/UserScript==
 
 /* global GM_setClipboard */
@@ -16,6 +16,11 @@
     expandDescription: 'ytd-text-inline-expander #expand',
     transcriptButton: 'ytd-video-description-transcript-section-renderer button',
     title: 'ytd-watch-metadata h1 yt-formatted-string',
+    // FIX: YouTube monta DUE `#segments-container` nello stesso pannello
+    // (`engagement-panel-searchable-transcript`): uno visibile e uno nascosto,
+    // entrambi con la lista completa dei segmenti. Un `querySelectorAll` a livello
+    // di `document` li pesca tutti e due e il testo risulta duplicato.
+    segmentsContainer: '#segments-container',
     // Two YouTube transcript panel implementations in the wild (rolling A/B).
     // Try new naming first, fallback to legacy Polymer.
     segments: [
@@ -29,9 +34,13 @@
   const BUTTON_ID = 'yt-transcript-copy-button';
   const TOAST_ID = 'yt-transcript-toast';
 
-  function waitFor(selector, timeoutMs) {
+  // Attende che `getter()` restituisca un valore truthy, rivalutandolo a ogni
+  // mutazione del DOM. Generalizza il vecchio `waitFor(selector)`: serve perché
+  // dopo il click sul bottone dobbiamo aspettare i segmenti *del contenitore
+  // visibile*, non un qualsiasi nodo che matcha il selettore nel documento.
+  function waitUntil(getter, timeoutMs, label) {
     return new Promise((resolve, reject) => {
-      const existing = document.querySelector(selector);
+      const existing = getter();
       if (existing) {
         resolve(existing);
         return;
@@ -39,20 +48,24 @@
 
       let timer;
       const observer = new MutationObserver(() => {
-        const el = document.querySelector(selector);
-        if (el) {
+        const result = getter();
+        if (result) {
           observer.disconnect();
           clearTimeout(timer);
-          resolve(el);
+          resolve(result);
         }
       });
       observer.observe(document.body, { childList: true, subtree: true });
 
       timer = setTimeout(() => {
         observer.disconnect();
-        reject(new Error(`waitFor timeout: ${selector}`));
+        reject(new Error(`waitUntil timeout: ${label}`));
       }, timeoutMs);
     });
+  }
+
+  function waitFor(selector, timeoutMs) {
+    return waitUntil(() => document.querySelector(selector), timeoutMs, selector);
   }
 
   function showToast(message, isError = false) {
@@ -85,9 +98,31 @@
       .trim();
   }
 
+  // FIX: restituisce il nodo radice in cui cercare i segmenti.
+  // - Nessun `#segments-container` nel DOM: layout diverso da quello noto,
+  //   si ricade su `document` (comportamento originale).
+  // - Contenitori presenti: si sceglie quello VISIBILE, non "il primo", perché
+  //   l'ordine nel DOM può cambiare con gli A/B test di YouTube.
+  //   `offsetParent === null` indica un elemento nascosto (display: none o
+  //   antenato nascosto). Caveat: è null anche per `position: fixed`, ma
+  //   `#segments-container` è un div statico dentro la lista, quindi qui va bene.
+  // - Contenitori presenti ma nessuno visibile (pannello appena aperto, senza
+  //   layout): si ritorna null e NON si ricade su `document`, altrimenti
+  //   tornerebbe il doppio testo. Il chiamante tratta null come "non pronto".
+  function findSegmentsRoot() {
+    const containers = [...document.querySelectorAll(SEL.segmentsContainer)];
+    if (containers.length === 0)
+      return document;
+    return containers.find(c => c.offsetParent !== null) ?? null;
+  }
+
   function findSegments() {
+    const root = findSegmentsRoot();
+    if (!root)
+      return [];
+
     for (const sel of SEL.segments) {
-      const nodes = document.querySelectorAll(sel);
+      const nodes = root.querySelectorAll(sel);
       if (nodes.length > 0)
         return nodes;
     }
@@ -119,14 +154,23 @@
       transcriptBtn.click();
 
       try {
-        await Promise.any(SEL.segments.map(s => waitFor(s, TIMEOUT_SEGMENTS_MS)));
+        // FIX: prima si aspettava un segmento qualsiasi nel documento
+        // (`Promise.any(waitFor(...))`), che poteva risolvere quando il contenitore
+        // visibile era ancora vuoto. Ora si attende che `findSegments()`, cioè
+        // la ricerca limitata al contenitore visibile, trovi almeno un segmento.
+        segments = await waitUntil(
+          () => {
+            const found = findSegments();
+            return found.length > 0 ? found : null;
+          },
+          TIMEOUT_SEGMENTS_MS,
+          'segments',
+        );
       }
       catch {
         showToast('Impossibile leggere la trascrizione', true);
         return;
       }
-
-      segments = findSegments();
     }
 
     const raw = [...segments].map(s => s.textContent).join(' ');
